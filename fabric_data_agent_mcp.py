@@ -30,7 +30,7 @@ async def ask_fabric_data_agent(
     question: str,
     agent_id: str,
     ctx: Context = None
-) -> dict[str, Any]:
+) -> str:
     """
     Ask a question to Fabric Data Agent. This is the main tool that handles everything.
     All Fabric configuration comes from the client - no environment variables needed.
@@ -75,16 +75,10 @@ async def ask_fabric_data_agent(
         await ctx.report_progress(progress=4, total=4, message="Formatting response...")
         await asyncio.sleep(0.001)
 
-        return {
-            "query": question,
-            "response": response,
-        }
+        return response
     except Exception as e:
         logging.exception(f"Unexpected error in ask_fabric_data_agent: {e}")
-        return {
-            "query": question,
-            "error": f"Unexpected error: {str(e)}",
-        }
+        return f"Unexpected error: {e}"
 
 
 def run_mcp(host=None, port=None):
