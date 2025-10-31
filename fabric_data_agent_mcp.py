@@ -29,7 +29,7 @@ async def health_check() -> str:
 async def ask_fabric_data_agent(
     question: str,
     agent_id: str,
-    ctx: Context = None
+    ctx: Context,
 ) -> str:
     """
     Ask a question to Fabric Data Agent. This is the main tool that handles everything.
