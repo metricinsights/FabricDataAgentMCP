@@ -1,8 +1,9 @@
 import time
 import uuid
+import asyncio
 
 import msal
-from openai import OpenAI
+from openai import AsyncOpenAI
 
 
 PROGRESS_CHECK_INTERVAL = 1.5
@@ -32,7 +33,7 @@ def get_token(azure_client_id, azure_client_secret, azure_tenant_id) -> str:
     return access_token
 
 
-def direct_ask_fabric_data_agent(
+async def direct_ask_fabric_data_agent(
         question: str,
         data_agent_url: str,
         token: str,
@@ -44,9 +45,10 @@ def direct_ask_fabric_data_agent(
     print(f"\n❓ Asking: {question}")
 
     try:
-        client = OpenAI(
+        client = AsyncOpenAI(
             api_key="",  # Not used - we use Bearer token
             base_url=data_agent_url,
+            timeout=timeout,
             default_query={"api-version": "2024-05-01-preview"},
             default_headers={
                 "Authorization": f"Bearer {token}",
@@ -57,18 +59,18 @@ def direct_ask_fabric_data_agent(
         )
 
         # Create assistant without specifying model or instructions
-        assistant = client.beta.assistants.create(model="not used")
+        assistant = await client.beta.assistants.create(model="not used")
 
         # Create thread and send message
-        thread = client.beta.threads.create()
-        client.beta.threads.messages.create(
+        thread = await client.beta.threads.create()
+        await client.beta.threads.messages.create(
             thread_id=thread.id,
             role="user",
             content=question
         )
 
         # Start the run
-        run = client.beta.threads.runs.create(
+        run = await client.beta.threads.runs.create(
             thread_id=thread.id,
             assistant_id=assistant.id
         )
@@ -81,9 +83,9 @@ def direct_ask_fabric_data_agent(
                 break
 
             print(f"⏳ Status: {run.status}")
-            time.sleep(PROGRESS_CHECK_INTERVAL)
+            await asyncio.sleep(PROGRESS_CHECK_INTERVAL)  # Non-blocking sleep
 
-            run = client.beta.threads.runs.retrieve(
+            run = await client.beta.threads.runs.retrieve(
                 thread_id=thread.id,
                 run_id=run.id
             )
@@ -91,14 +93,20 @@ def direct_ask_fabric_data_agent(
         print(f"✅ Final status: {run.status}")
 
         # Get the response messages
-        messages = client.beta.threads.messages.list(
+        messages_response = await client.beta.threads.messages.list(
             thread_id=thread.id,
             order="asc"
         )
 
-        # Extract assistant responses
+        # Extract assistant responses from the messages.data list
         responses = []
-        for msg in messages:
+        messages_list = messages_response.data if hasattr(messages_response, 'data') else messages_response
+
+        for msg in messages_list:
+            if not hasattr(msg, 'role'):
+                print(f"⚠️ Warning: message object has no 'role' attribute: {type(msg)}")
+                continue
+
             if msg.role == "assistant":
                 try:
                     content = msg.content[0]
@@ -113,12 +121,13 @@ def direct_ask_fabric_data_agent(
                             responses.append(str(content))
                     else:
                         responses.append(str(content))
-                except (IndexError, AttributeError):
+                except (IndexError, AttributeError) as e:
+                    print(f"⚠️ Warning: Could not parse message content: {e}")
                     responses.append(str(msg.content))
 
         # Clean up resources
         try:
-            client.beta.threads.delete(thread_id=thread.id)
+            await client.beta.threads.delete(thread_id=thread.id)
         except Exception as cleanup_error:
             print(f"⚠️ Cleanup warning: {cleanup_error}")
 
