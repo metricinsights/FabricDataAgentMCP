@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from typing import Any
 
 from fastmcp import FastMCP, Context
 from dotenv import load_dotenv
@@ -65,7 +64,7 @@ async def ask_fabric_data_agent(
         await ctx.report_progress(progress=3, total=4, message="Processing question...")
         await asyncio.sleep(0.001)
 
-        response = direct_ask_fabric_data_agent(
+        response = await direct_ask_fabric_data_agent(
             question,
             data_agent_url,
             token,

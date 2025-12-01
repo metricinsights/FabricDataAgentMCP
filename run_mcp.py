@@ -59,7 +59,7 @@ def main():
 
         # Run the MCP server
         run_mcp(host, port)
-        
+
     except ImportError as e:
         print(f"❌ Error importing: {e}")
         print("Make sure all dependencies are installed: pip install -r requirements.txt")
